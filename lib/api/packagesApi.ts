@@ -150,6 +150,8 @@ export interface ConfigurableAddon {
  unit: 'per_person' | 'per_booking'
  is_default: boolean
  refundable: boolean
+ /** Customer picks the date for this experience (sent as addon_dates). */
+ needs_date?: boolean
 }
 
 /** GET /packages/{id}/pricing/ for a core_plus_addons package. */
@@ -160,16 +162,20 @@ export interface ConfigurableMatrix {
  base_price_per_person: string | null
  tour_start: string | null
  tour_end: string | null
+ /** First date a needs_date add-on can be booked for (tomorrow is never bookable). */
+ earliest_addon_date?: string | null
  addon_groups: {
   id: string
   name: string
   selection: 'single' | 'multi'
   required: boolean
+  /** Pick-any groups: exactly this many must be chosen. */
+  pick_count?: number | null
   addons: ConfigurableAddon[]
  }[]
  ungrouped_addons: ConfigurableAddon[]
  discount_rules: { name: string; percent: string; required_addons: string[] }[]
- installments: { enabled: boolean; deposit_minimum: string | null; deposit_unit: 'per_booking' | 'per_traveller'; final_payment_deadline: string | null }
+ installments: { enabled: boolean; offered?: boolean; deposit_minimum: string | null; deposit_unit: 'per_booking' | 'per_traveller'; final_payment_deadline: string | null }
  notices: { fees: string }
  charge: { currency: string; exchange_rate: string | null; rate_source: string | null }
 }

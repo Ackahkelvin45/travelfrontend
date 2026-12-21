@@ -175,7 +175,7 @@ export interface ConfigurableMatrix {
  }[]
  ungrouped_addons: ConfigurableAddon[]
  discount_rules: { name: string; percent: string; required_addons: string[] }[]
- installments: { enabled: boolean; deposit_minimum: string | null; deposit_unit: 'per_booking' | 'per_traveller'; final_payment_deadline: string | null }
+ installments: { enabled: boolean; offered?: boolean; deposit_minimum: string | null; deposit_unit: 'per_booking' | 'per_traveller'; final_payment_deadline: string | null }
  notices: { fees: string }
  charge: { currency: string; exchange_rate: string | null; rate_source: string | null }
 }

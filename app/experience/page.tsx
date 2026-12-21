@@ -247,8 +247,7 @@ function ExperienceContent() {
               <section key={g.id}>
                 <h2 className="text-lg font-bold font-raleway text-text-primary mb-3">
                   {g.name}
-                  {g.selection === "single" ? " · pick one" : g.pick_count ? ` · pick ${g.pick_count}` : " · pick any"}
-                  {g.pick_count ? <span className="ml-2 text-sm font-semibold text-primary">{picked}/{g.pick_count}</span> : null}
+                  {g.selection === "single" ? " · pick one" : g.pick_count ? ` · pick ${g.pick_count} (${picked} chosen)` : " · pick any"}
                 </h2>
                 <div className="flex flex-col gap-2.5">
                   {g.addons.map((a) => {
@@ -273,19 +272,18 @@ function ExperienceContent() {
                             </div>
                           </div>
                           <span className="text-sm font-semibold shrink-0">
-                            {price === 0 ? (a.needs_date ? "Included" : "Free") : `${money(pricing.currency, price)}${a.unit === "per_person" ? " /person" : ""}`}
+                            {price === 0 ? (g.selection === "multi" ? "Included" : "Free") : `${money(pricing.currency, price)}${a.unit === "per_person" ? " /person" : ""}`}
                           </span>
                         </label>
                         {isSel && a.needs_date && (
-                          <label className="mt-3 ml-7 flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
-                            Date
+                          <label className="mt-3 ml-7 flex flex-col gap-1 max-w-[200px] text-xs font-semibold text-gray-700 dark:text-gray-300">Date
                             <input
                               type="date"
                               min={dateMin}
                               max={dateMax}
                               value={addonDates[a.code] ?? ""}
                               onChange={(e) => setAddonDates((d) => ({ ...d, [a.code]: e.target.value }))}
-                              className="border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 bg-transparent text-sm"
+                              className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-900 px-3 py-2.5 text-sm text-text-primary focus:outline-none focus:border-primary focus:ring-2 focus:ring-primary/20"
                             />
                           </label>
                         )}
@@ -412,7 +410,7 @@ function ExperienceContent() {
                 <Link href="/installment-policy" className="text-primary underline">Installment Policy</Link>.
               </p>
             )}
-            {!installmentsEnabled && matrix.installments.deposit_minimum && (
+            {!installmentsEnabled && matrix.installments.offered !== false && matrix.installments.deposit_minimum && (
               <p className="text-xs text-amber-700 dark:text-amber-500 font-open-sans mb-2">
                 The final payment deadline has passed — bookings are now payable in full.
               </p>
@@ -447,9 +445,7 @@ function ExperienceContent() {
             </div>
 
             {blockers.length > 0 && (
-              <ul className="mt-4 text-xs text-amber-700 dark:text-amber-500 list-disc pl-4">
-                {blockers.map((b) => <li key={b}>{b}</li>)}
-              </ul>
+              <p className="mt-4 text-xs text-amber-700 dark:text-amber-500">{blockers[0]}.</p>
             )}
             {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
 

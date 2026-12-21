@@ -54,6 +54,7 @@ function ExperienceContent() {
   const [numGuests, setNumGuests] = useState(1);
   const [plan, setPlan] = useState<PaymentPlan>("full");
   const [selected, setSelected] = useState<Set<string>>(new Set());
+  const [addonDates, setAddonDates] = useState<Record<string, string>>({});
   const [seeded, setSeeded] = useState(false);
   const [form, setForm] = useState<ContactForm>({
     firstName: "", lastName: "", email: "", phone: "", country: "", specialRequests: "",
@@ -139,9 +140,21 @@ function ExperienceContent() {
     setSelected((prev) => { const n = new Set(prev); n.has(code) ? n.delete(code) : n.add(code); return n; });
   };
 
+  // Dated experiences: native date input greys out anything outside [earliest, tour end].
+  const dateMin = matrix?.earliest_addon_date ?? matrix?.tour_start ?? undefined;
+  const dateMax = matrix?.tour_end ?? undefined;
+  const datedCodes = Array.from(selected).filter((c) => allAddons.get(c)?.needs_date);
+  const dateOk = (d?: string) => !!d && (!dateMin || d >= dateMin) && (!dateMax || d <= dateMax);
+  const blockers = [
+    ...(matrix?.addon_groups ?? [])
+      .filter((g) => g.pick_count && g.addons.filter((a) => selected.has(a.code)).length !== g.pick_count)
+      .map((g) => `Choose ${g.pick_count} in ${g.name}`),
+    ...datedCodes.filter((c) => !dateOk(addonDates[c])).map((c) => `Pick a date for ${allAddons.get(c)?.name}`),
+  ];
+
   const requiredAccepted = policies.every((doc) => accepted[doc.type]);
   const contactValid = form.firstName.trim() && form.lastName.trim() && EMAIL_RE.test(form.email);
-  const canPay = !!contactValid && requiredAccepted && payPhase === null;
+  const canPay = !!contactValid && requiredAccepted && blockers.length === 0 && payPhase === null;
   const dueNow =
     plan === "installment" && parseFloat(initialExtra) > pricing.deposit
       ? Math.min(parseFloat(initialExtra), pricing.total)
@@ -161,6 +174,7 @@ function ExperienceContent() {
         package_id: packageId,
         num_guests: numGuests,
         selected_addon_codes: Array.from(selected),
+        addon_dates: Object.fromEntries(datedCodes.map((c) => [c, addonDates[c]])),
         payment_plan: plan,
         first_name: form.firstName, last_name: form.lastName, email: form.email,
         phone: form.phone || undefined, country: form.country || undefined,
@@ -198,7 +212,7 @@ function ExperienceContent() {
     <main className="w-full px-4 md:px-10 mt-24 py-8 max-w-6xl mx-auto pb-16">
       <h1 className="text-2xl font-bold font-raleway text-text-primary mb-1">{pkg?.title ?? "Build your experience"}</h1>
       <p className="text-sm text-gray-600 dark:text-gray-300 font-open-sans mb-8">
-        Your Core Tour is included. Add a hotel and experiences to personalise it — discounts apply automatically.
+        Your Core Tour is included. Make your choices below to personalise it.
       </p>
 
       <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_360px] lg:gap-10">
@@ -227,34 +241,55 @@ function ExperienceContent() {
           {/* Groups */}
           {matrix.addon_groups.map((g) => {
             const groupCodes = g.addons.map((a) => a.code);
+            const picked = groupCodes.filter((c) => selected.has(c)).length;
+            const full = !!g.pick_count && picked >= g.pick_count;
             return (
               <section key={g.id}>
                 <h2 className="text-lg font-bold font-raleway text-text-primary mb-3">
-                  {g.name}{g.selection === "single" ? " · pick one" : " · pick any"}
+                  {g.name}
+                  {g.selection === "single" ? " · pick one" : g.pick_count ? ` · pick ${g.pick_count}` : " · pick any"}
+                  {g.pick_count ? <span className="ml-2 text-sm font-semibold text-primary">{picked}/{g.pick_count}</span> : null}
                 </h2>
                 <div className="flex flex-col gap-2.5">
                   {g.addons.map((a) => {
                     const isSel = selected.has(a.code);
+                    const locked = !isSel && full && g.selection !== "single";
                     const price = parseFloat(a.price);
                     return (
-                      <label key={a.code} className={`flex items-center justify-between gap-3 p-3.5 rounded-xl border cursor-pointer transition-colors ${isSel ? "border-primary bg-primary/5" : "border-gray-200 dark:border-gray-700"}`}>
-                        <div className="flex items-center gap-3">
-                          <input
-                            type={g.selection === "single" ? "radio" : "checkbox"}
-                            name={g.selection === "single" ? `group-${g.id}` : undefined}
-                            checked={isSel}
-                            onChange={() => g.selection === "single" ? toggleSingle(groupCodes, a.code) : toggleMulti(a.code)}
-                            className="accent-primary w-4 h-4"
-                          />
-                          <div>
-                            <p className="text-sm font-semibold font-open-sans text-text-primary">{a.name}</p>
-                            {a.description && <p className="text-xs text-gray-500">{a.description}</p>}
+                      <div key={a.code} className={`p-3.5 rounded-xl border transition-colors ${isSel ? "border-primary bg-primary/5" : "border-gray-200 dark:border-gray-700"} ${locked ? "opacity-50" : ""}`}>
+                        <label className={`flex items-center justify-between gap-3 ${locked ? "cursor-not-allowed" : "cursor-pointer"}`}>
+                          <div className="flex items-center gap-3">
+                            <input
+                              type={g.selection === "single" ? "radio" : "checkbox"}
+                              name={g.selection === "single" ? `group-${g.id}` : undefined}
+                              checked={isSel}
+                              disabled={locked}
+                              onChange={() => g.selection === "single" ? toggleSingle(groupCodes, a.code) : toggleMulti(a.code)}
+                              className="accent-primary w-4 h-4"
+                            />
+                            <div>
+                              <p className="text-sm font-semibold font-open-sans text-text-primary">{a.name}</p>
+                              {a.description && <p className="text-xs text-gray-500">{a.description}</p>}
+                            </div>
                           </div>
-                        </div>
-                        <span className="text-sm font-semibold shrink-0">
-                          {price === 0 ? "Free" : `${money(pricing.currency, price)}${a.unit === "per_person" ? " /person" : ""}`}
-                        </span>
-                      </label>
+                          <span className="text-sm font-semibold shrink-0">
+                            {price === 0 ? (a.needs_date ? "Included" : "Free") : `${money(pricing.currency, price)}${a.unit === "per_person" ? " /person" : ""}`}
+                          </span>
+                        </label>
+                        {isSel && a.needs_date && (
+                          <label className="mt-3 ml-7 flex flex-wrap items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
+                            Date
+                            <input
+                              type="date"
+                              min={dateMin}
+                              max={dateMax}
+                              value={addonDates[a.code] ?? ""}
+                              onChange={(e) => setAddonDates((d) => ({ ...d, [a.code]: e.target.value }))}
+                              className="border border-gray-300 dark:border-gray-600 rounded-lg px-2 py-1 bg-transparent text-sm"
+                            />
+                          </label>
+                        )}
+                      </div>
                     );
                   })}
                 </div>
@@ -411,6 +446,11 @@ function ExperienceContent() {
               )}
             </div>
 
+            {blockers.length > 0 && (
+              <ul className="mt-4 text-xs text-amber-700 dark:text-amber-500 list-disc pl-4">
+                {blockers.map((b) => <li key={b}>{b}</li>)}
+              </ul>
+            )}
             {error && <p role="alert" className="mt-4 text-sm text-red-600">{error}</p>}
 
             <button

@@ -68,6 +68,8 @@ export interface ConfigurableCheckoutRequest {
   package_id: string
   num_guests: number
   selected_addon_codes: string[]
+  /** ISO date per dated add-on code. */
+  addon_dates?: Record<string, string>
   payment_plan: PaymentPlan
   first_name: string
   last_name: string
